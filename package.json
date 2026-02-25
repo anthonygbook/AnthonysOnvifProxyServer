@@ -1,0 +1,26 @@
+{
+  "name": "onvif-proxy-server",
+  "version": "1.0.0",
+  "description": "Virtual ONVIF proxy server — exposes NVR channels as individual ONVIF devices for Unifi Protect",
+  "author": "",
+  "license": "MIT",
+  "type": "commonjs",
+  "engines": {
+    "node": ">=18 <23"
+  },
+  "main": "main.js",
+  "scripts": {
+    "start": "node main.js config/config.yaml",
+    "create-config": "node main.js --create-config"
+  },
+  "dependencies": {
+    "onvif": "^0.6.7",
+    "soap": "^1.1.5",
+    "node-tcp-proxy": "^0.0.28",
+    "yaml": "^2.5.1",
+    "argparse": "^2.0.1",
+    "winston": "^3.11.0",
+    "uuid": "^9.0.0",
+    "xml2js": "^0.6.2"
+  }
+}

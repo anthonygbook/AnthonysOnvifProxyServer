@@ -1,0 +1,74 @@
+# ─── ONVIF Proxy Server — Example Config ──────────────────────────────────────
+#
+# Copy this to config/config.yaml and fill in your values.
+# Or run: node main.js --create-config   to auto-generate from your NVR.
+#
+# ──────────────────────────────────────────────────────────────────────────────
+
+# Source NVR connection details
+source:
+  host: "192.168.1.100"          # NVR hostname or IP address
+  port: 80                        # ONVIF HTTP port (usually 80 or 8080)
+  rtspPort: 554                   # RTSP port on the NVR
+  username: "admin"               # ONVIF username
+  password: "yourpassword"        # ONVIF password
+  onvifPath: "/onvif/device_service"  # ONVIF device service path
+
+# Virtual device definitions — one entry per NVR channel
+# Each device needs a unique MAC address tied to a MacVLAN interface on the server.
+#
+# MacVLAN setup on Ubuntu (run once, then configure via netplan for persistence):
+#   sudo ip link add onvif-cam1 link eth0 address a2:a2:a2:a2:a2:01 type macvlan mode bridge
+#   sudo ip link set onvif-cam1 up
+#   sudo dhclient onvif-cam1
+#
+devices:
+  - name: "Front Door"
+    uuid: "00000000-0000-0000-0000-000000000001"  # Must be unique — use uuidgen
+    mac: "a2:a2:a2:a2:a2:01"   # MAC of the MacVLAN interface on the Ubuntu server
+    # hostname: "10.0.3.101"    # Optional: override IP instead of resolving from MAC
+
+    ports:
+      server: 8080    # ONVIF HTTP/SOAP port (same port is fine since each device has its own IP)
+      rtsp: 554       # RTSP proxy port
+      snapshot: 8080  # Snapshot HTTP port
+
+    channel:
+      profileToken: "Profile_1"                   # Profile token from the NVR
+      rtspPath: "/Streaming/Channels/101"          # Main stream RTSP path
+      rtspPathSub: "/Streaming/Channels/102"       # Sub-stream path (optional — remove if single stream)
+
+    highQuality:
+      width: 1920
+      height: 1080
+      framerate: 15
+      bitrate: 2048
+      quality: 4
+
+    lowQuality:           # Remove this block entirely for single-stream devices
+      width: 640
+      height: 480
+      framerate: 10
+      bitrate: 512
+      quality: 3
+
+  - name: "Back Yard"
+    uuid: "00000000-0000-0000-0000-000000000002"
+    mac: "a2:a2:a2:a2:a2:02"
+    ports:
+      server: 8080
+      rtsp: 554
+      snapshot: 8080
+    channel:
+      profileToken: "Profile_2"
+      rtspPath: "/Streaming/Channels/201"
+      rtspPathSub: "/Streaming/Channels/202"
+    highQuality:
+      width: 2560
+      height: 1440
+      framerate: 15
+      bitrate: 4096
+      quality: 4
+
+  # Add more channels following the same pattern...
+  # Increment the MAC suffix and UUID for each new device.
