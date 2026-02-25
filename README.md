@@ -178,6 +178,76 @@ Cameras are also auto-discovered via WS-Discovery — they should appear in Prot
 
 ---
 
+## Adding More Cameras
+
+Each new camera requires a new MacVLAN interface on the server and a new entry in `config/config.yaml`.
+
+### Step 1 — Create a new MacVLAN interface
+
+Increment the MAC suffix and interface name for each new camera:
+
+```bash
+sudo ip link add onvif-cam6 link eth0 address a2:a2:a2:a2:a2:06 type macvlan mode bridge
+sudo ip link set onvif-cam6 up && sudo dhclient onvif-cam6
+
+# Verify it got an IP address
+ip addr show onvif-cam6
+```
+
+Then add it to `/etc/netplan/60-onvif-macvlans.yaml` so it persists across reboots:
+
+```yaml
+    onvif-cam6:
+      match:
+        macaddress: "a2:a2:a2:a2:a2:06"
+      dhcp4: true
+      set-name: onvif-cam6
+```
+
+```bash
+sudo netplan apply
+```
+
+### Step 2 — Generate a unique UUID
+
+```bash
+node -e "console.log(require('crypto').randomUUID())"
+```
+
+### Step 3 — Add the device to config/config.yaml
+
+```yaml
+- name: "Camera 6"
+  uuid: "paste-uuid-from-step-2-here"
+  mac: "a2:a2:a2:a2:a2:06"        # must match the MacVLAN interface
+  ports:
+    server: 8090                    # must be unique across all devices
+    rtsp: 8565                      # must be unique across all devices
+  channel:
+    profileToken: "profile_6_h264" # profile token from your NVR
+    rtspPath: "/path/to/stream"    # RTSP path on the NVR for this channel
+  highQuality:
+    width: 1920
+    height: 1080
+    framerate: 30
+    bitrate: 8192
+    quality: 4
+```
+
+**Don't know the RTSP path?** Run `node main.js --create-config` — it connects to your NVR over ONVIF, lists every available channel and profile token, and generates a config template automatically.
+
+### Step 4 — Restart the proxy
+
+```bash
+cd ~/onvif-proxy
+pkill -f "node main.js"
+nohup node main.js config/config.yaml > /tmp/onvif.log 2>&1 &
+```
+
+The new camera will appear in Unifi Protect's adoption queue within a few seconds via WS-Discovery.
+
+---
+
 ## Troubleshooting
 
 | Symptom | Likely cause |
