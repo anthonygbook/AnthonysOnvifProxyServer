@@ -72,6 +72,28 @@ function loadConfig(filePath) {
     // lowQuality is optional — omit to present as single-stream device
   }
 
+  // ── Apply transcoding overrides ──────────────────────────────────────────
+  // If a "transcoding" block is present and enabled, compute each device's
+  // rtspUrl (pointing at mediamtx) and transcodingQuality (reported in SOAP).
+  // mediamtx binds to 0.0.0.0 so the MacVLAN IPs resolve to it correctly.
+  const t = config.transcoding;
+  if (t && t.enabled) {
+    const rtspPort = t.rtspPort || 8554;
+    config.devices.forEach((dev, i) => {
+      if (!dev.hostname) return; // skip unresolved devices
+      dev.transcodingPath = `cam${i + 1}`;
+      dev.rtspUrl = `rtsp://${dev.hostname}:${rtspPort}/${dev.transcodingPath}`;
+      dev.transcodingQuality = {
+        width:     t.width     || 1280,
+        height:    t.height    || 720,
+        framerate: t.framerate || 10,
+        bitrate:   t.bitrate   || 1200,
+        quality:   4,
+      };
+    });
+    logger.info(`Transcoding enabled — mediamtx RTSP port ${rtspPort}, ${t.width || 1280}x${t.height || 720}@${t.framerate || 10}fps ${t.bitrate || 1200}kbps`);
+  }
+
   logger.info(`Loaded config: ${config.devices.length} device(s) from ${filePath}`);
   return config;
 }

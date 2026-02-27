@@ -19,6 +19,12 @@ function buildSoapServices(dev, source) {
   const serverPort = dev.ports.server;
   const rtspPort = dev.ports.rtsp;
 
+  // The effective output quality — transcoded dimensions when transcoding is on,
+  // otherwise the raw high-quality dimensions.  ALL SOAP resolution fields must
+  // agree with this so Protect (and other NVR clients) size their display buffer
+  // consistently.
+  const effectiveQuality = dev.transcodingQuality || dev.highQuality;
+
   // profiles = array of plain MediaProfile objects (no private fields)
   // rtspUris = map of profileToken → RTSP URI (kept out of SOAP serialization)
   const { profiles, rtspUris } = buildProfiles(dev, source, ip, rtspPort);
@@ -212,10 +218,10 @@ function buildSoapServices(dev, source) {
             VideoSources: [
               {
                 attributes: { token: 'VideoSource_0' },
-                Framerate: dev.highQuality.framerate,
+                Framerate: effectiveQuality.framerate,
                 Resolution: {
-                  Width: dev.highQuality.width,
-                  Height: dev.highQuality.height,
+                  Width: effectiveQuality.width,
+                  Height: effectiveQuality.height,
                 },
               },
             ],
@@ -231,7 +237,7 @@ function buildSoapServices(dev, source) {
                 Name: 'VideoSourceConfig_0',
                 UseCount: profiles.length,
                 SourceToken: 'VideoSource_0',
-                Bounds: { attributes: { x: 0, y: 0, width: dev.highQuality.width, height: dev.highQuality.height } },
+                Bounds: { attributes: { x: 0, y: 0, width: effectiveQuality.width, height: effectiveQuality.height } },
               },
             ],
           };
@@ -339,14 +345,26 @@ function buildProfiles(dev, source, ip, rtspPort) {
   const profiles = [];
   const rtspUris = {};
 
-  const auth = source.username
-    ? `${encodeURIComponent(source.username)}:${encodeURIComponent(source.password)}@`
-    : '';
-  const mainRtsp = `rtsp://${auth}${ip}:${rtspPort}${dev.channel.rtspPath}`;
-  profiles.push(buildProfile('Profile_Main', 'Main Stream', dev.highQuality, 'VideoEnc_Main'));
+  // Use transcoded stream URL + quality if transcoding is enabled,
+  // otherwise fall back to the raw RtspProxy URL.
+  const quality = dev.transcodingQuality || dev.highQuality;
+  let mainRtsp;
+  if (dev.rtspUrl) {
+    mainRtsp = dev.rtspUrl;
+  } else {
+    const auth = source.username
+      ? `${encodeURIComponent(source.username)}:${encodeURIComponent(source.password)}@`
+      : '';
+    mainRtsp = `rtsp://${auth}${ip}:${rtspPort}${dev.channel.rtspPath}`;
+  }
+
+  profiles.push(buildProfile('Profile_Main', 'Main Stream', quality, 'VideoEnc_Main'));
   rtspUris['Profile_Main'] = mainRtsp;
 
-  if (dev.lowQuality && dev.channel.rtspPathSub) {
+  if (!dev.rtspUrl && dev.lowQuality && dev.channel.rtspPathSub) {
+    const auth = source.username
+      ? `${encodeURIComponent(source.username)}:${encodeURIComponent(source.password)}@`
+      : '';
     const subRtsp = `rtsp://${auth}${ip}:${rtspPort}${dev.channel.rtspPathSub}`;
     profiles.push(buildProfile('Profile_Sub', 'Sub Stream', dev.lowQuality, 'VideoEnc_Sub'));
     rtspUris['Profile_Sub'] = subRtsp;
